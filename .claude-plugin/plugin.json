@@ -1,0 +1,6 @@
+{
+  "name": "token-meter",
+  "version": "0.1.0",
+  "description": "Usage band above the prompt: context, 5-hour and weekly limits as block bars, session tokens and estimated cost",
+  "types": "./types/index.d.ts"
+}
