@@ -32,8 +32,14 @@ async function refresh($: EngineInterface): Promise<void> {
     ...(usage.context.percent === undefined ? {} : { percent: usage.context.percent }),
     ...(usage.cost === undefined ? {} : { usd: usage.cost.usd }),
   }
+  // Write (and so redraw) only when something changed.
+  const key = JSON.stringify(next)
+  if (key === lastKey) return
+  lastKey = key
   await update($, reading, () => next)
 }
+
+let lastKey = ''
 
 type Row = { key: string; label: string; percent: number | undefined; detail: string }
 
@@ -42,10 +48,16 @@ export const register: Register = on => {
     const started = await next(e)
     $.ui.status(undefined) // the band replaces the old status-line text
     await refresh($)
-    // Keeps the band current while the session is idle.
-    $.clock.every(60_000, () => void refresh($).catch(() => {}))
+    // Polls the local counters (no model call, no tokens); redraws only on change.
+    $.clock.every(5_000, () => void refresh($).catch(() => {}))
 
     return started
+  })
+
+  // Redraw as soon as a prompt is sent, without waiting for the reply.
+  on('prompt.submit', async ($, e, next) => {
+    void refresh($).catch(() => {})
+    return next(e)
   })
 
   // Each model response of the main agent: add its tokens, then redraw.
