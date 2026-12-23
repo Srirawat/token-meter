@@ -1,5 +1,5 @@
 {
-  "name": "local-mods",
+  "name": "srirawat",
   "owner": { "name": "Srirawat" },
   "plugins": [{ "name": "token-meter", "source": "./" }]
 }
