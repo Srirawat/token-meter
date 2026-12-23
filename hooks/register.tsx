@@ -17,7 +17,20 @@ const PCT_CELLS = 4
 const BAR_FILLED = '█'
 const BAR_EMPTY = '░'
 
+let busy = false
+
 async function refresh($: EngineInterface): Promise<void> {
+  // Skip if a read is already in flight (poll + turn events can overlap).
+  if (busy) return
+  busy = true
+  try {
+    await read1($)
+  } finally {
+    busy = false
+  }
+}
+
+async function read1($: EngineInterface): Promise<void> {
   const usage = await $.session.usage()
   const limits: Limit[] = usage.rateLimits.map(l => {
     const at = l.resetsAt === undefined ? NaN : Date.parse(l.resetsAt)
@@ -67,18 +80,13 @@ export const register: Register = on => {
     if (e.agentId === undefined && response.usage) {
       const u = response.usage
       const input = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens
-      await update($, totals, t => ({ input: t.input + input, output: t.output + u.output_tokens }))
-      await refresh($)
+      // Don't hold up the turn: write and redraw in the background.
+      void update($, totals, t => ({ input: t.input + input, output: t.output + u.output_tokens }))
+        .then(() => refresh($))
+        .catch(() => {})
     }
 
     return response
-  })
-
-  on('turn.complete', async ($, e, next) => {
-    const done = await next(e)
-    if (e.agentId === undefined) await refresh($)
-
-    return done
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
